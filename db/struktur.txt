@@ -1,0 +1,301 @@
+================================================================================
+  CASHFLOWKU - STRUKTUR DATABASE
+  Migrasi dari SQLite (Expo) ke Server Database
+  Generated: 2026-08-10
+================================================================================
+
+Total Tabel: 10
+- categories
+- transactions
+- savings
+- savings_transactions
+- financing
+- financing_payments
+- investments
+- budgets
+- shopping_lists
+- shopping_items
+
+================================================================================
+  1. TABEL: categories
+  Deskripsi: Master kategori pemasukan & pengeluaran
+================================================================================
+
+CREATE TABLE IF NOT EXISTS categories (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL,
+    type        TEXT    NOT NULL CHECK(type IN ('income', 'expense')),
+    icon        TEXT    NOT NULL,
+    color       TEXT    NOT NULL,
+    createdAt   TEXT    DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Default Income Categories (auto-insert saat pertama kali):
+-- | name       | type   | icon         | color   |
+-- |------------|--------|--------------|---------|
+-- | Gaji       | income | Briefcase    | #3B82F6 |
+-- | Bonus      | income | Gift         | #9333EA |
+-- | Investasi  | income | TrendingUp   | #10B981 |
+-- | Freelance  | income | DollarSign   | #F97316 |
+-- | Dividen    | income | PieChart     | #06B6D4 |
+-- | Penjualan  | income | ShoppingBag  | #EC4899 |
+-- | Lainnya    | income | Wallet       | #64748B |
+
+-- Default Expense Categories (auto-insert saat pertama kali):
+-- | name            | type    | icon           | color   |
+-- |-----------------|---------|----------------|---------|
+-- | Belanja         | expense | ShoppingBag    | #F43F5E |
+-- | Makanan         | expense | Coffee         | #F59E0B |
+-- | Transportasi    | expense | Car            | #6366F1 |
+-- | Tempat Tinggal  | expense | Home           | #14B8A6 |
+-- | Tagihan         | expense | Zap            | #EAB308 |
+-- | Pulsa & Data    | expense | Smartphone     | #0EA5E9 |
+-- | Kesehatan       | expense | Heart          | #EF4444 |
+-- | Hiburan         | expense | Gamepad2       | #8B5CF6 |
+-- | Pendidikan      | expense | GraduationCap  | #059669 |
+-- | Donasi          | expense | HandHeart      | #EC4899 |
+-- | Lainnya         | expense | Wallet         | #64748B |
+
+
+================================================================================
+  2. TABEL: transactions
+  Deskripsi: Catatan transaksi pemasukan & pengeluaran
+================================================================================
+
+CREATE TABLE IF NOT EXISTS transactions (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    type            TEXT    NOT NULL CHECK(type IN ('income', 'expense')),
+    amount          REAL    NOT NULL,
+    categoryId      INTEGER NOT NULL,
+    categoryName    TEXT    NOT NULL,
+    date            TEXT    NOT NULL,            -- Format: YYYY-MM-DD
+    note            TEXT    DEFAULT '',
+    imageUri        TEXT,                        -- Path gambar bukti (nullable)
+    createdAt       TEXT    DEFAULT CURRENT_TIMESTAMP,
+    updatedAt       TEXT    DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (categoryId) REFERENCES categories(id)
+);
+
+
+================================================================================
+  3. TABEL: savings
+  Deskripsi: Target tabungan / celengan
+================================================================================
+
+CREATE TABLE IF NOT EXISTS savings (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT    NOT NULL,
+    targetAmount    REAL    NOT NULL,
+    currentAmount   REAL    DEFAULT 0,
+    targetDate      TEXT,                        -- Format: YYYY-MM-DD (nullable)
+    note            TEXT    DEFAULT '',
+    icon            TEXT    DEFAULT '🎯',
+    color           TEXT    DEFAULT '#3B82F6',
+    isCompleted     INTEGER DEFAULT 0,           -- 0 = belum, 1 = tercapai
+    createdAt       TEXT    DEFAULT CURRENT_TIMESTAMP,
+    updatedAt       TEXT    DEFAULT CURRENT_TIMESTAMP
+);
+
+
+================================================================================
+  4. TABEL: savings_transactions
+  Deskripsi: Riwayat setor/tarik tabungan
+================================================================================
+
+CREATE TABLE IF NOT EXISTS savings_transactions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    savingsId   INTEGER NOT NULL,
+    type        TEXT    NOT NULL CHECK(type IN ('deposit', 'withdraw')),
+    amount      REAL    NOT NULL,
+    date        TEXT    NOT NULL,                -- Format: YYYY-MM-DD
+    note        TEXT    DEFAULT '',
+    createdAt   TEXT    DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (savingsId) REFERENCES savings(id)
+);
+
+
+================================================================================
+  5. TABEL: financing
+  Deskripsi: Hutang (debt) & Piutang (receivable)
+================================================================================
+
+CREATE TABLE IF NOT EXISTS financing (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT    NOT NULL,
+    type            TEXT    NOT NULL CHECK(type IN ('debt', 'receivable')),
+    totalAmount     REAL    NOT NULL,
+    paidAmount      REAL    DEFAULT 0,
+    remainingAmount REAL    NOT NULL,
+    paymentType     TEXT    DEFAULT 'one_time',  -- 'one_time' | 'installment'
+    tenor           INTEGER DEFAULT 1,           -- Jumlah tenor (bulan) untuk cicilan
+    monthlyPayment  REAL    DEFAULT 0,           -- Nominal cicilan per bulan
+    interestRate    REAL    DEFAULT 0,           -- Bunga dalam persen
+    startDate       TEXT    NOT NULL,            -- Format: YYYY-MM-DD
+    dueDate         TEXT,                        -- Format: YYYY-MM-DD (nullable)
+    creditor        TEXT    NOT NULL,            -- Nama kreditur/debitur
+    note            TEXT    DEFAULT '',
+    status          TEXT    DEFAULT 'active' CHECK(status IN ('active', 'completed', 'overdue')),
+    createdAt       TEXT    DEFAULT CURRENT_TIMESTAMP,
+    updatedAt       TEXT    DEFAULT CURRENT_TIMESTAMP
+);
+
+
+================================================================================
+  6. TABEL: financing_payments
+  Deskripsi: Riwayat pembayaran hutang/piutang
+================================================================================
+
+CREATE TABLE IF NOT EXISTS financing_payments (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    financingId     INTEGER NOT NULL,
+    amount          REAL    NOT NULL,
+    date            TEXT    NOT NULL,            -- Format: YYYY-MM-DD
+    note            TEXT    DEFAULT '',
+    createdAt       TEXT    DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (financingId) REFERENCES financing(id)
+);
+
+
+================================================================================
+  7. TABEL: investments
+  Deskripsi: Portofolio investasi (saham, crypto, reksadana, dll)
+================================================================================
+
+CREATE TABLE IF NOT EXISTS investments (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    name                TEXT    NOT NULL,
+    type                TEXT    NOT NULL,        -- 'saham', 'crypto', 'reksadana', 'emas', dll
+    symbol              TEXT,                    -- Kode/simbol (nullable), misal: BBCA, BTC
+    buyPrice            REAL    NOT NULL,        -- Harga beli per unit
+    currentPrice        REAL    NOT NULL,        -- Harga saat ini per unit
+    quantity            REAL    NOT NULL,        -- Jumlah unit
+    totalValue          REAL    NOT NULL,        -- Total nilai (currentPrice * quantity)
+    profitLoss          REAL    DEFAULT 0,       -- Selisih keuntungan/kerugian
+    profitLossPercent   REAL    DEFAULT 0,       -- Persentase keuntungan/kerugian
+    buyDate             TEXT    NOT NULL,        -- Format: YYYY-MM-DD
+    note                TEXT    DEFAULT '',
+    status              TEXT    DEFAULT 'active' CHECK(status IN ('active', 'sold')),
+    createdAt           TEXT    DEFAULT CURRENT_TIMESTAMP,
+    updatedAt           TEXT    DEFAULT CURRENT_TIMESTAMP
+);
+
+
+================================================================================
+  8. TABEL: budgets
+  Deskripsi: Anggaran bulanan per kategori
+================================================================================
+
+CREATE TABLE IF NOT EXISTS budgets (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    categoryId      INTEGER NOT NULL,
+    categoryName    TEXT    NOT NULL,
+    month           INTEGER NOT NULL,           -- 1-12
+    year            INTEGER NOT NULL,           -- contoh: 2026
+    budgetAmount    REAL    NOT NULL,           -- Nominal anggaran
+    spentAmount     REAL    DEFAULT 0,          -- Total yang sudah terpakai
+    remainingAmount REAL    NOT NULL,           -- Sisa anggaran (budgetAmount - spentAmount)
+    createdAt       TEXT    DEFAULT CURRENT_TIMESTAMP,
+    updatedAt       TEXT    DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (categoryId) REFERENCES categories(id)
+);
+
+
+================================================================================
+  9. TABEL: shopping_lists
+  Deskripsi: Daftar belanja
+================================================================================
+
+CREATE TABLE IF NOT EXISTS shopping_lists (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL,
+    totalAmount REAL    DEFAULT 0,              -- Total belanja aktual (dihitung saat finalize)
+    budget      REAL    DEFAULT 0,              -- Budget yang dialokasikan
+    status      TEXT    DEFAULT 'draft' CHECK(status IN ('draft', 'completed')),
+    createdAt   TEXT    DEFAULT CURRENT_TIMESTAMP,
+    updatedAt   TEXT    DEFAULT CURRENT_TIMESTAMP
+);
+
+
+================================================================================
+  10. TABEL: shopping_items
+  Deskripsi: Item dalam daftar belanja
+================================================================================
+
+CREATE TABLE IF NOT EXISTS shopping_items (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    listId          INTEGER NOT NULL,
+    name            TEXT    NOT NULL,
+    description     TEXT,                       -- Deskripsi tambahan (nullable)
+    priority        TEXT    DEFAULT 'necessary' CHECK(priority IN ('urgent', 'necessary', 'optional')),
+    status          TEXT    DEFAULT 'pending'   CHECK(status IN ('pending', 'bought', 'unavailable', 'skipped')),
+    estimatedPrice  REAL    DEFAULT 0,          -- Harga perkiraan
+    actualPrice     REAL    DEFAULT 0,          -- Harga aktual setelah beli
+    quantity        REAL    DEFAULT 1,
+    unit            TEXT,                       -- Satuan: pcs, kg, liter, dll (nullable)
+    note            TEXT,                       -- Catatan (nullable)
+    createdAt       TEXT    DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (listId) REFERENCES shopping_lists(id) ON DELETE CASCADE
+);
+
+
+================================================================================
+  DIAGRAM RELASI ANTAR TABEL
+================================================================================
+
+  categories ──────┬──── transactions      (categoryId → categories.id)
+                   ├──── budgets            (categoryId → categories.id)
+                   │
+  savings ─────────┬──── savings_transactions  (savingsId → savings.id)
+                   │
+  financing ───────┬──── financing_payments     (financingId → financing.id)
+                   │
+  shopping_lists ──┬──── shopping_items         (listId → shopping_lists.id) ON DELETE CASCADE
+                   │
+  investments           (standalone, tapi bisa create transaction otomatis)
+
+
+================================================================================
+  CATATAN UNTUK MIGRASI KE SERVER
+================================================================================
+
+1. TIPE DATA:
+   - INTEGER → INT / BIGINT (untuk id gunakan BIGINT UNSIGNED AUTO_INCREMENT)
+   - REAL → DECIMAL(15,2) untuk nominal uang
+   - TEXT → VARCHAR(255) untuk field pendek, TEXT untuk field panjang
+   - AUTOINCREMENT → AUTO_INCREMENT (MySQL) / SERIAL (PostgreSQL)
+
+2. TIMESTAMP:
+   - SQLite menggunakan TEXT untuk timestamp
+   - Di server gunakan DATETIME / TIMESTAMP
+   - DEFAULT CURRENT_TIMESTAMP tetap sama
+
+3. BOOLEAN:
+   - isCompleted: INTEGER (0/1) di SQLite → BOOLEAN / TINYINT(1) di server
+
+4. CHECK CONSTRAINT:
+   - MySQL < 8.0.16 tidak support CHECK constraint → gunakan ENUM
+   - Contoh: type TEXT CHECK(type IN ('income','expense'))
+     Menjadi: type ENUM('income','expense') NOT NULL
+
+5. ON DELETE CASCADE:
+   - Sudah ada di shopping_items
+   - Pertimbangkan untuk menambahkan di:
+     * savings_transactions (ON DELETE CASCADE ke savings)
+     * financing_payments (ON DELETE CASCADE ke financing)
+     * transactions (ON DELETE SET NULL atau RESTRICT ke categories)
+
+6. INDEX YANG DISARANKAN:
+   - transactions: INDEX pada (date), (type), (categoryId), (date, type)
+   - savings_transactions: INDEX pada (savingsId)
+   - financing_payments: INDEX pada (financingId)
+   - shopping_items: INDEX pada (listId)
+   - budgets: UNIQUE INDEX pada (categoryId, month, year)
+   - investments: INDEX pada (status), (type)
+
+7. USER_ID:
+   - Untuk multi-user di server, tambahkan kolom userId di SEMUA tabel
+   - Tambahkan tabel users untuk autentikasi
+
+8. SOFT DELETE:
+   - Pertimbangkan menambahkan kolom deletedAt (DATETIME NULL)
+   - Untuk mendukung fitur restore data yang terhapus
